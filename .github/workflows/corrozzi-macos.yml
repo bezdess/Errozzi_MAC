@@ -67,68 +67,7 @@ jobs:
       - name: Run Corrozzi DSP, state and editor tests
         run: |
           set -euo pipefail
-          ctest --test-dir build --verbose -R '^dsp_regression      - name: Check architectures and signatures
-        run: |
-          set -euo pipefail
-          base=build/Corrozzi_artefacts/Release
-          manifest="$base/VST3/Corrozzi.vst3/Contents/Resources/moduleinfo.json"
-          grep -F '"CID": "ABCDEF019182FAEB476C6E6B45727A7A"' "$manifest"
-          grep -F '"CID": "ABCDEF011234ABCD476C6E6B45727A7A"' "$manifest"
-          for plugin in "$base/VST3/Corrozzi.vst3" "$base/AU/Corrozzi.component"; do
-            exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plugin/Contents/Info.plist")
-            lipo "$plugin/Contents/MacOS/$exe" -verify_arch arm64 x86_64
-            codesign --force --sign - "$plugin"
-            codesign --verify --strict "$plugin"
-          done
-      - name: Validate released VST3 in Corrozzi test host
-        run: |
-          set -euo pipefail
-          build/corrozzi_plugin_smoke_artefacts/Release/corrozzi_plugin_smoke "$PWD/build/Corrozzi_artefacts/Release/VST3/Corrozzi.vst3" "$RUNNER_TEMP/corrozzi-qa"
-          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/corrozzi-qa/corrozzi-vst3-dark.png"
-      - name: Validate VST3 with pluginval
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 3 https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip -o "$RUNNER_TEMP/pluginval.zip"
-          ditto -x -k "$RUNNER_TEMP/pluginval.zip" "$RUNNER_TEMP/pluginval"
-          "$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval" --strictness-level 10 --validate-in-process --validate "$PWD/build/Corrozzi_artefacts/Release/VST3/Corrozzi.vst3"
-      - name: Register and validate AU with auval
-        run: |
-          set -euo pipefail
-          au="build/Corrozzi_artefacts/Release/AU/Corrozzi.component"
-          plist="$au/Contents/Info.plist"
-          type=$(/usr/libexec/PlistBuddy -c 'Print AudioComponents:0:type' "$plist")
-          subtype=$(/usr/libexec/PlistBuddy -c 'Print AudioComponents:0:subtype' "$plist")
-          manufacturer=$(/usr/libexec/PlistBuddy -c 'Print AudioComponents:0:manufacturer' "$plist")
-          echo "Registering AU: $type $subtype $manufacturer"
-          sudo mkdir -p /Library/Audio/Plug-Ins/Components
-          sudo ditto "$au" "/Library/Audio/Plug-Ins/Components/Corrozzi.component"
-          killall AudioComponentRegistrar 2>/dev/null || true
-          for attempt in 1 2 3 4 5 6; do
-            listing="$(auval -a)"
-            if awk -v t="$type" -v s="$subtype" -v m="$manufacturer" '$1==t && $2==s && $3==m { found=1; print } END { exit !found }' <<< "$listing"; then
-              break
-            fi
-            sleep 2
-          done
-          auval -v "$type" "$subtype" "$manufacturer"
-      - name: Package and verify DMG
-        run: |
-          set -euo pipefail
-          base=build/Corrozzi_artefacts/Release
-          mkdir -p payload/Library/Audio/Plug-Ins/{VST3,Components} disk
-          ditto "$base/VST3/Corrozzi.vst3" "payload/Library/Audio/Plug-Ins/VST3/Corrozzi.vst3"
-          ditto "$base/AU/Corrozzi.component" "payload/Library/Audio/Plug-Ins/Components/Corrozzi.component"
-          codesign --verify --strict "payload/Library/Audio/Plug-Ins/VST3/Corrozzi.vst3"
-          codesign --verify --strict "payload/Library/Audio/Plug-Ins/Components/Corrozzi.component"
-          pkgbuild --root payload --identifier com.glinkiaudio.errozzi.installer --version 1.2.3 --install-location / "disk/Install Corrozzi.pkg"
-          hdiutil create -volname "Corrozzi" -srcfolder disk -format UDZO Corrozzi-1.2.3-Glacier-r1-macOS.dmg
-          hdiutil verify Corrozzi-1.2.3-Glacier-r1-macOS.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Corrozzi-1.2.3-Glacier-r1-macOS
-          path: Corrozzi-1.2.3-Glacier-r1-macOS.dmg
-          if-no-files-found: error
-
+          ctest --test-dir build --verbose -R dsp_regression
           log="$RUNNER_TEMP/corrozzi-native.log"
           if ! build/corrozzi_native_tests_artefacts/Release/corrozzi_native_tests > "$log" 2>&1; then
             cat "$log"
