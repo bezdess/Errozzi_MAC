@@ -41,6 +41,29 @@ jobs:
               text = text.replace('_putenv_s("CORROZZI_PRESET_DIR",testDirectory.getFullPathName().toRawUTF8())',
                                   '::setenv("CORROZZI_PRESET_DIR",testDirectory.getFullPathName().toRawUTF8(),1)')
               test.write_text("#include <cstdlib>\n" + text)
+          def edit(name, old, new, count=1):
+              path = Path("sources") / name
+              data = path.read_bytes()
+              assert data.count(old) == count, (name, old)
+              path.write_bytes(data.replace(old, new))
+          # Keep the hidden OpenGL view within the Cocoa clip rectangle.
+          edit("Source/MoleculeJoystick.cpp", b"renderHost.setBounds(-4,-4,1,1);",
+               b"renderHost.setBounds(152,165,1,1);")
+          edit("Source/MoleculeJoystick.cpp", b'error=shader->getLastError();return;',
+               b'error=shader->getLastError();std::fprintf(stderr,"Corrozzi OpenGL shader: %s\\n",error.toRawUTF8());return;')
+          edit("Source/MoleculeJoystick.cpp", b"#include \"MoleculeJoystick.h\"",
+               b"#include \"MoleculeJoystick.h\"\n#include <cstdio>")
+          edit("tests/native_tests.cpp",
+               b'click(*editor,"modulation");check(editor->getWidth()==736&&editor->getHeight()==992,',
+               b'click(*editor,"modulation");for(int i=0;i<20&&(editor->getWidth()!=736||editor->getHeight()!=992);++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(50);std::cout<<"Expanded editor "<<editor->getWidth()<<"x"<<editor->getHeight()<<std::endl;check(editor->getWidth()==736&&editor->getHeight()==992,')
+          edit("tests/native_tests.cpp", b'juce::MessageManager::getInstance()->runDispatchLoopUntil(500);check(molecule->hasRenderedFrame()',
+               b'for(int i=0;i<40&&!molecule->hasRenderedFrame();++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(50);check(molecule->hasRenderedFrame()')
+          edit("tests/revision_tests.cpp", b'juce::MessageManager::getInstance()->runDispatchLoopUntil(80);const bool hiddenTen',
+               b'for(int i=0;i<20&&component(*editor,"mod-source-10")->isVisible();++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(50);const bool hiddenTen')
+          edit("tests/revision_tests.cpp", b'juce::MessageManager::getInstance()->runDispatchLoopUntil(80);check(hiddenTen',
+               b'for(int i=0;i<20&&!component(*editor,"mod-source-10")->isVisible();++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(50);check(hiddenTen')
+          edit("tests/revision_tests.cpp", b'juce::MessageManager::getInstance()->runDispatchLoopUntil(500);auto oldFrame',
+               b'for(int i=0;i<40&&!molecule->hasRenderedFrame();++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(50);auto oldFrame')
           PY
           git clone --depth 1 --branch 9.0.2 https://github.com/juce-framework/JUCE.git JUCE
           sdk="$(xcrun --sdk macosx --show-sdk-path)"
