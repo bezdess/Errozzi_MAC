@@ -33,6 +33,14 @@ jobs:
           before = "FORMATS VST3"
           assert original.count(before) == 1
           path.write_text(original.replace(before, "FORMATS VST3 AU"))
+          for name in ("native_tests.cpp", "plugin_smoke.cpp"):
+              test = Path("sources/tests") / name
+              text = test.read_text()
+              assert '_putenv_s("CORROZZI_TEST_MODE","1")' in text
+              text = text.replace('_putenv_s("CORROZZI_TEST_MODE","1")', '::setenv("CORROZZI_TEST_MODE","1",1)')
+              text = text.replace('_putenv_s("CORROZZI_PRESET_DIR",testDirectory.getFullPathName().toRawUTF8())',
+                                  '::setenv("CORROZZI_PRESET_DIR",testDirectory.getFullPathName().toRawUTF8(),1)')
+              test.write_text("#include <cstdlib>\n" + text)
           PY
           git clone --depth 1 --branch 9.0.2 https://github.com/juce-framework/JUCE.git JUCE
           sdk="$(xcrun --sdk macosx --show-sdk-path)"
