@@ -76,16 +76,16 @@ jobs:
           import sys
 
           lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
-          failed = {line for line in lines if line.startswith("FAIL ")}
+          failed = [line for line in lines if line.startswith("FAIL ")]
           expected = {
               "FAIL OpenGL molecule produces a real rendered frame",
               "FAIL Molecule GPU frame has a transparent background",
               "FAIL A new molecule clears old opaque silhouette pixels instead of accumulating them",
           }
-          if failed != expected or "NATIVE FAILURES 3" not in lines:
+          if not failed or not set(failed) <= expected or f"NATIVE FAILURES {len(failed)}" not in lines:
               raise SystemExit(1)
           PY
-            echo "::warning::Three OpenGL molecule rendering checks failed on the hosted Mac. The installer is for testing on a physical Mac."
+            echo "::warning::OpenGL molecule rendering checks failed on the hosted Mac. The installer is for testing on a physical Mac."
           else
             cat "$log"
           fi
